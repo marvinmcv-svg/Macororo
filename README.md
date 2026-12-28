@@ -1,33 +1,31 @@
-# Macororó 16 | 17 · City Park — Web + Live Explorer
+# Macororó 16 | 17 · City Park
 
-Marketing site and interactive sales explorer for **Macororó 16 | 17** (Grupo Macororó), Av. Beni, Santa Cruz de la Sierra.
-
-## Run
+Guided, full-screen visit to **Macororó 16 | 17** (Grupo Macororó), Av. Beni, Santa Cruz de la Sierra. One WebGL camera travels through the project's own photographs and footage: arrival → pick a floor on the real façade → fly in → look around the home → podium from above → city → WhatsApp visit form. Day and night in every scene.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # static output in dist/ (deploy to Vercel/Netlify/any static host)
+npm run dev        # http://localhost:5173
+npm run build      # static output in dist/
+npx wrangler deploy  # Cloudflare Worker "macororo-16-17" (wrangler.jsonc)
 ```
 
-## What's inside
+## Addresses (shareable)
 
-| Route | What it is |
-|---|---|
-| `#/` | Landing: real-photo hero, typologies, real walkthrough, interiors gallery, amenities (day/night), location times, track record, WhatsApp lead form |
-| `#/explorar` | Full-screen explorer app on the real drone photograph: every unit is mapped onto its floor of the actual facade and color-coded (disponible / reservado / vendido), with time-of-day grading, filters, floor & unit drill-down, plans, interiors, balcony view by time of day, amenities masterplan, location routes, sun simulation, saved units & compare |
+`#/` · `#/torre/16/24?d=3` · `#/hogar/16-24A/living` · `#/podio/piscina` · `#/ciudad` · `#/visita`
+Links from the previous site (`#/explorar?...`) still open the matching scene.
 
-Explorer state is shareable via URL, e.g. `#/explorar?unidad=16-24A&tab=vista`, `#/explorar?torre=16&piso=24`, `#/explorar?modo=amenidades&a=piscina`.
+## Before selling with it
 
-## Data — action required before launch
+- `src/data/units.ts`: **inventory and prices are a deterministic demo dataset** (only 16-24A, 3D · 103 m² · piso 24 · $us 165.000, is the public listing). Replace `buildInventory()` with the real inventory.
+- Only the 1-dormitorio plan was supplied; 2–4 dorm plans are referential schematics (`src/ui/Plan.tsx`).
+- `src/data/project.ts`: copy, contact, amenities, travel times (from macororo.com).
 
-- `src/data/units.ts` → **inventory is a deterministic demo dataset** (calibrated on the public listing: 3D · 103 m² · piso 24 · $us 165.000). Replace `buildInventory()` with the real sales inventory (CRM / Supabase / spreadsheet).
-- Plans: only the 1-dormitorio plan was supplied; 2–4 dorm plans render as referential schematics (`PlanSVG` in `src/components/ViewSim.tsx`). Drop official plans into `public/media/` and point `TYPOLOGIES[n].plan` at them.
-- `src/data/project.ts` → copy, contact, amenities, travel times (sourced from macororo.com).
+## Code
+
+- `src/stage/Stage.ts`: camera, depth parallax, zoom transitions, day/night blend
+- `src/shots.ts`: which picture belongs to each scene, and the doors between rooms
+- `src/data/facade.ts`: floor positions on the drone photo (Torre 16 floors 6–10 are hidden behind the podium; choose them in the panel)
 
 ## Media
 
-The facade mapping lives in `GEO` in `src/components/RealStage.tsx` (measured on `public/media/aerial-site.webp`). If you swap the photo, re-measure those values. In that photo Torre 16 floors 6–9 sit behind the podium, so they're selectable from the list only.
-
-
-`public/media/` — from the project Drive folder; RE/MAX watermarks removed by cropping/inpainting. The two 17–34 MB drone videos were not included (too large for the Drive connector); add them as `public/media/*.mp4` if wanted.
+`media-src/` holds the original photos and footage. `public/media/` is what the site serves. `tools/prepare_media.py` derives the retouched, day, night and depth versions, and the drone transition (`living` and similar day photos are only recompressed). Night light is simulated.
