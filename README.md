@@ -1,6 +1,6 @@
 # Macororó 16 | 17 · City Park
 
-Guided, full-screen visit to **Macororó 16 | 17** (Grupo Macororó), Av. Beni, Santa Cruz de la Sierra. One WebGL camera travels through the project's own photographs and footage: arrival → pick a floor on the real façade → fly in → look around the home → podium from above → city → WhatsApp visit form. Day and night in every scene.
+Guided, full-screen visit to **Macororó 16 | 17** (Grupo Macororó), Av. Beni, Santa Cruz de la Sierra. One WebGL camera travels through the project's own photographs and footage: arrival → pick a floor on the real façade → fly in → walk around the home → podium from above → city → WhatsApp visit form. Day and night in every scene.
 
 ```bash
 npm install
@@ -25,6 +25,14 @@ Links from the previous site (`#/explorar?...`) still open the matching scene.
 - `src/stage/Stage.ts`: camera, depth parallax, zoom transitions, day/night blend
 - `src/shots.ts`: which picture belongs to each scene, and the doors between rooms
 - `src/data/facade.ts`: floor positions on the drone photo (Torre 16 floors 6–10 are hidden behind the podium; choose them in the panel)
+
+## Walking
+
+Every room and amenity can be walked: thumb stick on phones, `W A S D` / arrows / wheel on a computer, drag to turn, tap to walk to a point, dots and the "Pasar a…" button to go through a door. Each room is rebuilt from **one photograph**, so you can turn and move only as far as that photograph shows; what furniture hides is filled in by software. A 360° walk needs a real capture (video or scan) of the apartment.
+
+- `src/stage/Walk.ts`: draws a room (view outside, empty room, furniture in pieces), collisions
+- `tools/build_walk.py`: makes `<room>.walk` and its pictures from a photograph; hand corrections in `tools/panes.py`
+- Models used by the tools (not shipped): Depth Anything V2 **Small**, Segment Anything, LaMa, all Apache-2.0. The larger Depth Anything models are non-commercial.
 
 ## Media
 

@@ -60,6 +60,7 @@ export default function App() {
   useEffect(() => {
     const s = new Stage(canvas.current!, surface.current!);
     setStage(s);
+    if (import.meta.env.DEV) (window as unknown as { stage: Stage }).stage = s;
     const off = s.onFrame(() => { off(); setReady(true); });
     if (!s.ok) setReady(true);
     return () => s.dispose();
@@ -135,10 +136,12 @@ export default function App() {
       go(pathFor(STEPS[k].id, r));
     };
     const busy = (t: EventTarget | null) => t instanceof Element && !!t.closest('.panel, dialog, input');
-    const wheel = (e: WheelEvent) => { if (Math.abs(e.deltaY) > 24 && !e.ctrlKey && !busy(e.target)) step(Math.sign(e.deltaY)); };
+    const wheel = (e: WheelEvent) => {
+      if (stage?.walking && !busy(e.target)) { stage.push(-Math.sign(e.deltaY)); return; }
+      if (Math.abs(e.deltaY) > 24 && !e.ctrlKey && !busy(e.target)) step(Math.sign(e.deltaY)); };
     const key = (e: KeyboardEvent) => {
       if (busy(e.target) && !(e.target as Element).closest('.panel button')) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]') || stage?.walking) return; // there the keys walk
       if (e.key === 'ArrowDown' || e.key === 'PageDown') step(1);
       else if (e.key === 'ArrowUp' || e.key === 'PageUp') step(-1);
       else if (e.key === 'ArrowRight') stage?.nudge(0.3);

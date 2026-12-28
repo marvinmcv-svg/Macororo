@@ -3,14 +3,15 @@ import { AMENITIES, CONTACT, M, NEARBY, PROJECT, TRACK_RECORD, waLink } from '..
 import { FIRST_RES_FLOOR, INVENTORY, STATUS_META, TOP_FLOOR, TYPOLOGIES, fmtUSD, type TowerId, type Typology } from '../data/units';
 import { floorBand } from '../data/facade';
 import { FEATURED, go, homePath, towerPath, type Route } from '../route';
-import { roomsFor } from '../shots';
+import { AMENITY_SHOT, roomsFor, type RoomId } from '../shots';
 import type { Stage } from '../stage/Stage';
-import { Dialog, Dot, Pin } from './bits';
+import { Dialog, Dot, Pin, Walker } from './bits';
 import { Plan } from './Plan';
 
 type P = { r: Route; stage: Stage | null };
 const DORMS: Typology[] = [1, 2, 3, 4];
 const TOWERS: TowerId[] = ['16', '17'];
+const Help = ({ walk }: { walk: boolean }) => (walk ? <><span className="keys">Caminá con W A S D o tocá adónde ir. Arrastrá para girar.</span><span className="thumb">Caminá con la palanca. Arrastrá para girar.</span></> : <span>Arrastrá para mirar alrededor.</span>);
 
 export function Arrival() {
   return (
@@ -123,26 +124,28 @@ export function Home({ r, stage, settled }: P & { settled: boolean }) {
   const room = rooms.find((x) => x.id === r.room) || rooms[0];
   const t = TYPOLOGIES[u.dorms];
   const ok = u.status === 'disponible';
+  // walk up to it, then go through
+  const through = async (d: { to: RoomId; at: [number, number] }) => { const from = window.location.hash; await stage?.walkTo(...d.at); if (window.location.hash === from) go(homePath(u, d.to)); };
+  const doors = room.doors.map((d) => ({ ...d, label: rooms.find((x) => x.id === d.to)!.name, go: () => void through(d) }));
   return (
     <>
-      {settled && room.doors.map((d) => <Dot key={room.id + d.to} stage={stage} at={d.at} label={rooms.find((x) => x.id === d.to)!.name} onClick={() => go(homePath(u, d.to))} />)}
+      {settled && doors.map((d) => <Dot key={room.id + d.to} stage={stage} at={d.at} label={d.label} onClick={d.go} />)}
+      {settled && stage?.walking && <Walker key={room.id} stage={stage} doors={doors} />}
       <aside className="card">
         <div className="card-top">
-          <div><h2>{t.label}</h2><p>Depto. {u.id}, piso {u.floor}</p></div>
+          <div><h2>{t.label}</h2><p>Depto. {u.id}, piso {u.floor}<br />{u.area} m² + {t.balcony} m² de balcón</p></div>
           <div className="price">{ok ? fmtUSD(u.price) : STATUS_META[u.status].label}{ok && <small>referencial</small>}</div>
         </div>
-        <dl><div><dt>Interior</dt><dd>{u.area} m²</dd></div><div><dt>Balcón</dt><dd>{t.balcony} m²</dd></div><div><dt>Baños</dt><dd>{u.baths}</dd></div></dl>
         <div className="row">
           <a className="btn" target="_blank" rel="noopener" href={waLink(`Hola, vi el departamento ${u.id} (${t.label}, piso ${u.floor}, Torre ${u.tower}) de Macororó 16|17 en la web. ¿Me confirman precio y disponibilidad?`)}>Consultar</a>
           <button className="btn ghost" onClick={() => setDlg('plano')}>Plano</button>
           <button className="btn ghost" onClick={() => setDlg('video')}>Video real</button>
         </div>
-        <button className="link" onClick={() => go(towerPath(r))}>Cambiar de piso</button>
       </aside>
       <nav className="rooms" aria-label="Ambientes">
         {rooms.map((x) => <button key={x.id} aria-pressed={x.id === room.id} onClick={() => go(homePath(u, x.id), true)}>{x.name}</button>)}
       </nav>
-      <p className="hint">{room.id === 'balcon' ? 'Vista real desde un balcón del edificio, con luz simulada.' : 'Imagen de ambientación referencial.'} <span>Arrastrá para mirar alrededor.</span></p>
+      <p className="hint">{room.id === 'balcon' ? 'Vista real desde un balcón del edificio, con luz simulada.' : 'Imagen de ambientación referencial.'} <Help walk={!!room.shot.walk} /></p>
       {dlg === 'plano' && <Dialog title={`Plano, ${t.label}`} wide onClose={() => setDlg(null)}><Plan dorms={u.dorms} /></Dialog>}
       {dlg === 'video' && (
         <Dialog title="Recorrido filmado en el edificio" onClose={() => setDlg(null)}>
@@ -180,7 +183,8 @@ export function Podium({ r, stage, settled }: P & { settled: boolean }) {
           <button className="btn ghost" onClick={() => go('/podio')}>Ver el podio</button>
         </div>
       </aside>
-      <p className="hint">Imagen de ambientación referencial. <span>Arrastrá para mirar alrededor.</span></p>
+      {settled && stage?.walking && <Walker key={a.id} stage={stage} doors={[]} />}
+      <p className="hint">Imagen de ambientación referencial. <Help walk={!!AMENITY_SHOT[a.id].walk} /></p>
     </>
   );
 }

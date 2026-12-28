@@ -7,7 +7,9 @@ export const PODIUM: Shot = { id: 'podio', img: 'masterplan.webp', night: 'maste
 export const CITY: Shot = { id: 'ciudad', img: 'aerial-city-golden.webp', night: 'aerial-city-night.webp', fit: [0.24, 0.12, 0.84, 0.82] };
 export const VISIT: Shot = { id: 'visita', img: 'tower-entrance.webp', depth: 'tower-entrance-depth.webp', fit: [0, 0, 1, 1], room: true, dim: 1 };
 
-const room = (id: string, night?: boolean, dim?: number): Shot => ({ id, img: `${id}.webp`, night: night ? `${id}-night.webp` : undefined, depth: `${id}-depth.webp`, fit: [0, 0, 1, 1], room: true, dim });
+const WALK = new Set(['living', 'kitchen', 'living-1d', 'bedroom-night', 'bathroom', 'pool-indoor', 'pool-night', 'gym', 'playroom', 'social', 'spa']);
+const WINDOWS = new Set(['living', 'kitchen', 'living-1d']);
+const room = (id: string, night?: boolean, dim?: number): Shot => ({ id, walk: WALK.has(id) ? id : undefined, windows: WINDOWS.has(id), img: `${id}.webp`, night: night ? `${id}-night.webp` : undefined, depth: `${id}-depth.webp`, fit: [0, 0, 1, 1], room: true, dim });
 
 export type RoomId = 'living' | 'cocina' | 'dormitorio' | 'bano' | 'balcon';
 /** `doors`: points of the photograph that lead to another room (uv) */

@@ -1,14 +1,17 @@
 """Derives the web media from the original project photos and footage in media-src.
 
-  python tools/prepare_media.py <originals dir> <output dir> <depth-anything-v2 .onnx> [part]
+  python tools/prepare_media.py <originals dir> <output dir> <depth-anything-v2-small .onnx> [part]
 
 Per photo it writes  <name>.webp (day) · <name>-golden.webp · <name>-night.webp · <name>-depth.webp
+The Small depth model is Apache-2.0; Base and Large are non-commercial, do not use them here.
 Needs: numpy, opencv-python-headless, scipy, onnxruntime, ffmpeg.
 """
 import subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import cv2, numpy as np, onnxruntime as ort
+sys.path.insert(0, str(Path(__file__).parent))
+from panes import PANES
 
 SRC, OUT, MODEL = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 PART = sys.argv[4] if len(sys.argv) > 4 else 'all'   # aerial | street | rooms | podium | city | footage
@@ -88,7 +91,8 @@ def interior(name, im, d, near, horizon, panes, lamps):
     """night relighting of a room: the view goes dark, the room is lit by its lamps"""
     x = f32(im); h, w = x.shape[:2]; L = lum(x)
     out = np.zeros((h, w), np.float32); cv2.fillPoly(out, [np.int32(q) for q in panes], 1.)
-    out = soft(out * ss(near + .02, near, d), 1.0)[..., None]
+    lift = .05 * (np.arange(h)[:, None] < horizon - 40)            # eaves
+    out = soft(out * ss(near + lift + .015, near + lift, d), 1.0)[..., None]
     base = soft(L[..., 0], 60)[..., None]                       # flatten sun patches
     flat = x * np.clip((.50 / (base * .5 + L * .4 + .06)), .5, 1.2)
     glow = np.zeros((h, w, 1), np.float32)
@@ -134,16 +138,12 @@ def street():  # street level (arrival)
     save('towers-sky-depth', d * 255, 70)
 
 def rooms():  # rooms and amenities
-    ROOMS = {  # nearest depth still outside the glass, horizon line, window panes, lamps (x, y, radius, power)
-        'living': (.135, 400, [[(0, 28), (160, 72), (160, 493), (0, 512)], [(194, 82), (366, 130), (366, 486), (194, 486)], [(391, 145), (508, 180), (508, 478), (391, 482)],
-                               [(750, 182), (892, 158), (892, 640), (750, 610)], [(908, 155), (1100, 120), (1100, 512), (908, 512)],
-                               [(1119, 118), (1364, 85), (1364, 668), (1290, 668), (1290, 515), (1119, 512)]],
-                   [(.62, .16, .30, .75), (.93, .45, .25, .55), (.25, .3, .28, .5), (.55, .62, .5, .4)]),
-        'kitchen': (.075, 385, [[(980, 234), (1042, 208), (1042, 486), (980, 486)], [(1062, 200), (1165, 166), (1165, 500), (1062, 500)],
-                                [(1190, 156), (1336, 112), (1336, 494), (1190, 494)], [(1364, 102), (1570, 35), (1570, 722), (1364, 660)]],
-                    [(.33, .24, .24, .95), (.5, .1, .4, .5), (.1, .55, .4, .4), (.75, .45, .3, .45), (.4, .75, .4, .3)]),
-        'living-1d': (1, 362, [[(20, 172), (130, 172), (130, 420), (20, 420)], [(502, 178), (612, 178), (612, 508), (502, 508)], [(623, 178), (734, 178), (734, 444), (623, 444)], [(746, 178), (856, 178), (856, 440), (746, 440)]],
-                      [(.8, .25, .3, .7), (.2, .2, .3, .7), (.5, .75, .45, .5)])}
+    # nearest depth still outside the glass, horizon line, lamps (x, y, radius, power)
+    ROOMS = {
+        'living': (0.178, 400, PANES['living'], [(0.62, 0.16, 0.3, 0.75), (0.93, 0.45, 0.25, 0.55), (0.25, 0.3, 0.28, 0.5), (0.55, 0.62, 0.5, 0.4)]),
+        'kitchen': (0.075, 385, PANES['kitchen'], [(0.33, 0.24, 0.24, 0.95), (0.5, 0.1, 0.4, 0.5), (0.1, 0.55, 0.4, 0.4), (0.75, 0.45, 0.3, 0.45), (0.4, 0.75, 0.4, 0.3)]),
+        'living-1d': (1, 362, PANES['living-1d'], [(0.8, 0.25, 0.3, 0.7), (0.2, 0.2, 0.3, 0.7), (0.5, 0.75, 0.45, 0.5)]),
+    }
     for n in ['living', 'kitchen', 'living-1d', 'bedroom-night', 'bathroom', 'pool-night', 'gym', 'playroom', 'social', 'spa', 'pool-indoor', 'tower-entrance']:
         im = load(n); d = depth(im); save(n, im, 84); save(f'{n}-depth', cv2.GaussianBlur(cv2.resize(d, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA), (0, 0), 1.5) * 255, 75)
         if n in ROOMS: interior(n, im, d, *ROOMS[n])
