@@ -24,7 +24,7 @@ export type Shot = {
 export type Insets = { l: number; r: number; t: number; b: number };
 type Tex = { t: WebGLTexture; w: number; h: number };
 type Loaded = { day: Tex; night: Tex; depth: Tex | null; walk: Walk | null };
-type View = { met?: boolean; shot: Shot; L: Loaded; zoom: number; at: [number, number]; blur: number; pose: Pose; vel: [number, number] };
+type View = { met?: boolean; side?: number; shot: Shot; L: Loaded; zoom: number; at: [number, number]; blur: number; pose: Pose; vel: [number, number] };
 type Target = { fb: WebGLFramebuffer; out: WebGLFramebuffer; tex: WebGLTexture; rb: WebGLRenderbuffer[] };
 
 const VS = `#version 300 es
@@ -301,13 +301,16 @@ export class Stage {
     const [vx, vz] = v.vel;
     if (Math.hypot(vx, vz) < 0.004) return;
     const turn = 0.7 * dt;
-    for (const [mx, mz] of [[vx, vz], [vx, 0], [0, vz]]) {
+    // straight, then around it: keep to one side so as not to dither
+    const side = v.side ?? 1;
+    const ways = [0, 0.35, 0.7, 1.05, 1.4].flatMap((a) => (a ? [a * side, -a * side] : [0])).map((a) => ({ a, m: [vx * Math.cos(a) + vz * Math.sin(a), vz * Math.cos(a) - vx * Math.sin(a)].map((c) => c * Math.cos(a) ** 0.5) }));
+    for (const { a, m: [mx, mz] } of ways) {
       if (Math.abs(mx) + Math.abs(mz) < 0.004) continue;
       const p: V3 = [pose.p[0] + mx * dt, 0, pose.p[2] + mz * dt];
       if (!w.free(p)) continue;
       for (const dy of [0, turn, -turn, 2 * turn, -2 * turn]) {
         const next = { p, yaw: pose.yaw + dy, pitch: pose.pitch };
-        if (ok(next)) { v.pose = next; if (dy && this.want) this.want.yaw += dy; return; }
+        if (ok(next)) { v.pose = next; if (a) v.side = Math.sign(a); if (dy && this.want) this.want.yaw += dy; return; }
       }
     }
     v.vel = [0, 0];
